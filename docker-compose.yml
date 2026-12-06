@@ -1,0 +1,36 @@
+# PostgreSQL 16 with the PromptOpt sample database.
+#   docker compose up -d
+# The init script runs only the first time the data volume is created.
+# To reload from scratch:  docker compose down -v && docker compose up -d
+services:
+  postgres:
+    image: postgres:16
+    container_name: promptopt-postgres
+    environment:
+      POSTGRES_USER: promptopt_admin
+      POSTGRES_PASSWORD: promptopt_admin
+      POSTGRES_DB: promptopt_sample
+    ports:
+      - "5432:5432"
+    volumes:
+      - promptopt_pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    # Fixed planner/memory configuration so benchmark conditions are identical across runs.
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "work_mem=16MB"
+      - "-c"
+      - "max_parallel_workers_per_gather=0"
+      - "-c"
+      - "random_page_cost=1.1"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U promptopt_admin -d promptopt_sample"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  promptopt_pgdata:
